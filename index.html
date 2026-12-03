@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="theme-color" content="#120d24">
+<title>For you</title>
+<meta property="og:title" content="A little something for you">
+<meta property="og:description" content="Open it when you're ready.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z' fill='%23ff8fab'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+  :root { --text: #fbf3e4; --faint: rgba(251,243,228,.62); --glow: #ffd08a; --rose: #ff8fab; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(120% 80% at 50% 0%, #2a1d4d 0%, #120d24 55%, #07050f 100%); color: var(--text);
+    font-family: 'Cormorant Garamond', Georgia, serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  .stars { position: fixed; inset: 0; pointer-events: none;
+    background-image: radial-gradient(1.2px 1.2px at 12% 18%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 78% 12%, #fff9 50%, transparent 51%),
+      radial-gradient(1.4px 1.4px at 64% 38%, #fff7 50%, transparent 51%), radial-gradient(1px 1px at 22% 62%, #fff6 50%, transparent 51%),
+      radial-gradient(1.3px 1.3px at 88% 70%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 42% 84%, #fff5 50%, transparent 51%),
+      radial-gradient(1.1px 1.1px at 6% 90%, #fff7 50%, transparent 51%), radial-gradient(1px 1px at 52% 8%, #fff6 50%, transparent 51%); }
+  main { position: relative; width: min(360px, 100%); text-align: center; }
+  .heart { width: 46px; height: 46px; margin: 0 auto 18px; filter: drop-shadow(0 0 14px rgba(255,143,171,.55)); animation: beat 2.4s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.12); } 24% { transform: scale(.98); } }
+  h1 { margin: 0 0 6px; font: 600 clamp(32px, 9vw, 40px)/1.1 'Cormorant Garamond', Georgia, serif; }
+  p { margin: 0; font-size: 19px; color: var(--faint); }
+  form { margin-top: 26px; display: grid; gap: 12px; }
+  input { width: 100%; padding: 14px 18px; border: 0; border-radius: 16px; background: rgba(255,255,255,.08);
+    box-shadow: inset 0 0 0 1px rgba(255,208,138,.35); color: var(--text); font: 600 22px 'Cormorant Garamond', Georgia, serif; text-align: center; outline: none; }
+  input::placeholder { color: rgba(251,243,228,.35); font-weight: 500; }
+  input:focus { box-shadow: inset 0 0 0 2px var(--glow); }
+  button { padding: 14px 18px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #ffe0ad, #ffc46e); color: #2b1a05;
+    font: 600 20px 'Cormorant Garamond', Georgia, serif; cursor: pointer; touch-action: manipulation; }
+  button:disabled { opacity: .6; }
+  .msg { min-height: 26px; margin-top: 14px; font-size: 18px; color: var(--rose); }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @media (prefers-reduced-motion: reduce) { .heart, .shake { animation: none; } }
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+<main id="gate">
+  <svg class="heart" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#ff8fab"/></svg>
+  <h1>This one is just for you.</h1>
+  <p>What do I call you?</p>
+  <form id="f" autocomplete="off">
+    <input id="a" name="answer" type="text" placeholder="Type it here" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="What do I call you?">
+    <button id="b" type="submit">Open my surprise</button>
+  </form>
+  <p class="msg" id="m" role="status"></p>
+</main>
+<script>
+(() => {
+  const CFG = {"wraps":[{"s":"1EHPt6trUXBLqPHpTFXZOw==","i":"M+eEIHDDQHojJXzp","k":"aklRSHLJ+UftVpUAcEK4IyK6wlukvUQ9F0vktd8YTs5uZViY/R7ysSVBpA9c6B8D"},{"s":"9VHe5ZgB8hR1RkYzdMPO9w==","i":"JnAJFhIIYVb9QqMF","k":"rU7PAjIBXUtJsphH/5WVm74qYEickxPBrOPHa4hAbb78VXCY1vuXXwEtSRFAU3mR"},{"s":"OKNF1Mql1AgnnLir/L+5HQ==","i":"z1qygEJGccLyRTDU","k":"yj0y94ASYjuQIRtsl8pV/kF3njJT1JWfDoi/cwzscNz7ExNhtcd4+a+jzoQAI1Hc"},{"s":"Wi+oLA2bRoJstI664G8cHA==","i":"uCP9BVKM5V/LDMwF","k":"tUeW63RZ0sBgvPqds/6HbY1IYn66LDjyw9wmgKwYU2OUk7zF0QOk0gwps1x8Admu"}],"iter":200000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const to64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const $ = id => document.getElementById(id);
+  const quiet = /preview/.test(location.hash);
+  let tries = 0;
+
+  function ping(text) {
+    if (quiet || !CFG.notify) return;
+    const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    try { fetch('https://ntfy.sh/' + CFG.notify, { method: 'POST', body: `${text} (${t})`, keepalive: true, mode: 'no-cors' }).catch(() => {}); } catch (e) {}
+  }
+
+  async function unwrap(answer) {
+    for (const w of CFG.wraps) {
+      const base = await crypto.subtle.importKey('raw', enc.encode(answer), 'PBKDF2', false, ['deriveKey']);
+      const kek = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: from64(w.s), iterations: CFG.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      try { return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from64(w.i) }, kek, from64(w.k)); } catch (e) {}
+    }
+    return null;
+  }
+
+  async function open(raw) {
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const get = async path => {
+      const buf = new Uint8Array(await (await fetch(path, { cache: 'no-cache' })).arrayBuffer());
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    };
+    let html = dec.decode(await get('app.bin'));
+    await Promise.all(CFG.photos.map(async n => {
+      const url = URL.createObjectURL(new Blob([await get(`photos/${n}.bin`)], { type: 'image/jpeg' }));
+      html = html.split(`photos/${n}.jpg`).join(url);
+    }));
+    document.open(); document.write(html); document.close();
+  }
+
+  // already unlocked on this phone: go straight in
+  (async () => {
+    let saved = null; try { saved = localStorage.getItem('bday-unlock'); } catch (e) {}
+    if (!saved) { $('a').focus(); return; }
+    $('m').textContent = 'Opening…';
+    try { await open(from64(saved)); } catch (e) { try { localStorage.removeItem('bday-unlock'); } catch (x) {} $('m').textContent = ''; }
+  })();
+
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault();
+    const typed = $('a').value.trim();
+    const answer = typed.toLowerCase().replace(/[^a-z]/g, '');
+    if (!answer) return;
+    $('b').disabled = true; $('m').textContent = 'Checking…';
+    const raw = await unwrap(answer).catch(() => null);
+    if (raw) {
+      try { localStorage.setItem('bday-unlock', to64(raw)); } catch (x) {}
+      $('m').textContent = 'Opening…';
+      try { await open(raw); } catch (x) { $('m').textContent = 'Something went wrong. Pull down to refresh and try again.'; $('b').disabled = false; }
+      return;
+    }
+    tries++;
+    ping(`🔒 Wrong answer tried: “${typed.slice(0, 40)}” (try ${tries})`);
+    $('b').disabled = false; $('a').select();
+    $('m').textContent = tries < 2 ? "That's not it. Try again." : "Hint: it's the name only I call you.";
+    $('gate').classList.remove('shake'); void $('gate').offsetWidth; $('gate').classList.add('shake');
+  });
+})();
+</script>
+</body>
+</html>
