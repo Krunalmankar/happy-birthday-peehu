@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+  // Never run over plain http (the answer could be read or the page altered on the way)
+  if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
+  // Never run inside someone else's page
+  if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (e) {} throw new Error('framed'); }
+</script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://ntfy.sh https://get.geojs.io https://api.country.is; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex, nosnippet">
 <meta name="theme-color" content="#120d24">
 <title>For you</title>
 <meta property="og:title" content="A little something for you">
@@ -41,6 +49,7 @@
   .shake { animation: shake .4s; }
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   @media (prefers-reduced-motion: reduce) { .heart, .shake { animation: none; } }
+  @media print { body { display: none !important; } }
 </style>
 </head>
 <body>
@@ -50,7 +59,7 @@
   <h1>This one is just for you.</h1>
   <p>What do I call you?</p>
   <form id="f" autocomplete="off">
-    <input id="a" name="answer" type="text" placeholder="Type it here" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="What do I call you?">
+    <input id="a" name="answer" type="password" placeholder="Type it here" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="What do I call you?">
     <button id="b" type="submit">Open my surprise</button>
   </form>
   <p class="msg" id="m" role="status"></p>
@@ -60,31 +69,56 @@
 </main>
 <script>
 (() => {
-  const CFG = {"wraps":[{"s":"a3KUMmCHh+lSlliSScgmNQ==","i":"Evxft4mLVRUzQhGm","k":"TyRDMRviB/8c4xbuN+xJwe3wg7VhMjSXauAQXZSWLy1mNKiF06gZ3Tip9dqmOgo2"},{"s":"DLotsrkUW3AUO0cI+HQdRw==","i":"557Mezns12n3psVa","k":"tgSoxkSN9dXKMaVZoBjceZAsr504rJvncJ/dJ559Nkd+YJA7zsNR6dghd+Wd3xP2"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
+  const CFG = {"wraps":[{"s":"Ea2WvrNTyq27jH46pdWYJw==","i":"1+452DWTfH8qJwKW","k":"4wnKG6YQan7yz3pN72BsW/XIMeo3lwlX8xdUay7U6ane8fg5gNEJn1HpJu3QrF/C"},{"s":"f16jHb1jI+guk3R65PCsOQ==","i":"8hiAD3j3Wr394n9Y","k":"oT3/N/8yut6WZRTGO3LdjxunhmkszhsQE7aiS7jsSU1xQoHc8u/g3M/Py8GJUh+m"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"song":"media/a.bin","notify":"hb-569ff5cc6eb76ab8"};
   const enc = new TextEncoder(), dec = new TextDecoder();
   const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const to64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
   const $ = id => document.getElementById(id);
-  const quiet = /preview/.test(location.hash);
   let tries = 0;
 
+  // Alerts from this public page go to a channel anyone could read, so they never carry
+  // the typed answer, her location, or anything about her.
   function ping(text) {
-    if (quiet || !CFG.notify) return;
+    if (!CFG.notify) return;
     const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     try { fetch('https://ntfy.sh/' + CFG.notify, { method: 'POST', body: `${text} (${t})`, keepalive: true, mode: 'no-cors' }).catch(() => {}); } catch (e) {}
   }
+
+  // The unlock key is remembered on her phone as a key the browser refuses to export (30 days)
+  const KEEP_MS = 30 * 864e5;
+  function db() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('bday', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('k');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function keyStore(mode, value) {
+    try {
+      const d = await db();
+      return await new Promise(res => {
+        const t = d.transaction('k', mode === 'get' ? 'readonly' : 'readwrite'), s = t.objectStore('k');
+        const q = mode === 'get' ? s.get('main') : mode === 'put' ? s.put(value, 'main') : s.delete('main');
+        q.onsuccess = () => res(mode === 'get' ? q.result || null : true); q.onerror = () => res(null);
+      });
+    } catch (e) { return null; }
+  }
+  try { localStorage.removeItem('bday-unlock'); } catch (e) {}     // older versions kept the raw key here
 
   async function unwrap(answer) {
     for (const w of CFG.wraps) {
       const base = await crypto.subtle.importKey('raw', enc.encode(answer), 'PBKDF2', false, ['deriveKey']);
       const kek = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: from64(w.s), iterations: CFG.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-      try { return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from64(w.i) }, kek, from64(w.k)); } catch (e) {}
+      try {
+        const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from64(w.i) }, kek, from64(w.k));
+        const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);   // not extractable
+        new Uint8Array(raw).fill(0);
+        return key;
+      } catch (e) {}
     }
     return null;
   }
 
-  async function open(raw) {
-    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  async function open(key) {
     const get = async path => {
       const buf = new Uint8Array(await (await fetch(path, { cache: 'no-cache' })).arrayBuffer());
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
@@ -94,7 +128,15 @@
       const url = URL.createObjectURL(new Blob([await get(`photos/${n}.bin`)], { type: 'image/jpeg' }));
       html = html.split(`photos/${n}.jpg`).join(url);
     }));
+    // her song is decrypted in the background; the player waits for it if she gets there first
+    let songReady;
+    window.__songWait = new Promise(r => { songReady = r; });
+    const song = CFG.song ? get(CFG.song).then(b => URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }))).catch(() => null) : Promise.resolve(null);
     document.open(); document.write(html); document.close();
+    const url = await song;
+    const el = document.getElementById('songAudio');
+    if (url && el && !el.getAttribute('src')) el.src = url;
+    songReady(url);
   }
 
   // India only. If the country can't be confirmed as India (any other country, or no answer), it stays closed.
@@ -106,42 +148,44 @@
   }
   async function country() {
     const g = await getJSON('https://get.geojs.io/v1/ip/geo.json');
-    if (g && g.country_code) return g;
+    if (g && g.country_code) return { code: g.country_code, name: g.country || g.country_code };
     const c = await getJSON('https://api.country.is/');            // second opinion if the first lookup fails
-    return c && c.country ? { country_code: c.country, country: c.country } : null;
+    return c && c.country ? { code: c.country, name: c.country } : null;
   }
 
-  // already unlocked on this phone: go straight in
   (async () => {
     const g = await country();
-    if (!g || g.country_code !== 'IN') {
+    if (!g || g.code !== 'IN') {
       $('away').hidden = false;
-      ping(g ? `🌍 Blocked a visit from ${[g.city, g.country].filter(Boolean).join(', ')}${g.organization_name ? ' (' + String(g.organization_name).replace(/^AS\d+\s*/, '') + ')' : ''}`
-             : '🌍 Blocked a visit: country could not be checked');
+      ping(g ? `🌍 Blocked a visit from ${g.name}` : '🌍 Blocked a visit: country could not be checked');
       return;
     }
     $('gate').hidden = false;
-    let saved = null; try { saved = localStorage.getItem('bday-unlock'); } catch (e) {}
-    if (!saved) { $('a').focus(); return; }
-    $('m').textContent = 'Opening…';
-    try { await open(from64(saved)); } catch (e) { try { localStorage.removeItem('bday-unlock'); } catch (x) {} $('m').textContent = ''; }
+    // already unlocked on this phone (within 30 days): go straight in
+    const saved = await keyStore('get');
+    if (saved && saved.key && Date.now() - saved.t < KEEP_MS) {
+      $('m').textContent = 'Opening…';
+      try { await open(saved.key); return; } catch (e) { await keyStore('delete'); $('m').textContent = ''; }
+    } else if (saved) await keyStore('delete');
+    $('a').focus();
   })();
 
   $('f').addEventListener('submit', async e => {
     e.preventDefault();
-    const typed = $('a').value.trim();
-    const answer = typed.toLowerCase().replace(/[^a-z]/g, '');
+    const answer = $('a').value.toLowerCase().replace(/[^a-z]/g, '');
     if (!answer) return;
     $('b').disabled = true; $('m').textContent = 'Checking…';
-    const raw = await unwrap(answer).catch(() => null);
-    if (raw) {
-      try { localStorage.setItem('bday-unlock', to64(raw)); } catch (x) {}
+    const key = await unwrap(answer).catch(() => null);
+    if (key) {
+      $('a').value = '';
+      try { localStorage.removeItem('bday-unlock'); } catch (x) {}
+      await keyStore('put', { key, t: Date.now() });
       $('m').textContent = 'Opening…';
-      try { await open(raw); } catch (x) { $('m').textContent = 'Something went wrong. Pull down to refresh and try again.'; $('b').disabled = false; }
+      try { await open(key); } catch (x) { $('m').textContent = 'Something went wrong. Pull down to refresh and try again.'; $('b').disabled = false; }
       return;
     }
     tries++;
-    ping(`🔒 Wrong answer tried: “${typed.slice(0, 40)}” (try ${tries})`);
+    ping(`🔒 Someone typed a wrong answer (try ${tries})`);
     $('b').disabled = false; $('a').select();
     $('m').textContent = tries < 2 ? "That's not it. Try again." : "Hint: it's the name only I call you.";
     $('gate').classList.remove('shake'); void $('gate').offsetWidth; $('gate').classList.add('shake');
