@@ -56,13 +56,11 @@
   <p class="msg" id="m" role="status"></p>
 </main>
 <main id="away" hidden>
-  <svg class="heart" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#ff8fab"/></svg>
-  <h1>Not available here.</h1>
-  <p>This page can only be opened in India.</p>
+  <h1>This website is not available.</h1>
 </main>
 <script>
 (() => {
-  const CFG = {"wraps":[{"s":"8UDhB1rZUhapLIqqP6cSvA==","i":"m3lQO8Xp2ZXlqbmG","k":"c3lC5lZxYpgdqa5EreqLvuTXOh4dVwZr1f8icC2P0dxMsCk3MIlMD0ldeOdHt8Vl"},{"s":"enPubQMM/MvNeLoYO2Ojyg==","i":"yIoR5tOlw+7qVhei","k":"yAG5heNMVbKHIsc6r79FFzx9L0s51k3kNCJuNC1p9HO8hKdY+X0XtbVD/mriVnjX"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
+  const CFG = {"wraps":[{"s":"a3KUMmCHh+lSlliSScgmNQ==","i":"Evxft4mLVRUzQhGm","k":"TyRDMRviB/8c4xbuN+xJwe3wg7VhMjSXauAQXZSWLy1mNKiF06gZ3Tip9dqmOgo2"},{"s":"DLotsrkUW3AUO0cI+HQdRw==","i":"557Mezns12n3psVa","k":"tgSoxkSN9dXKMaVZoBjceZAsr504rJvncJ/dJ559Nkd+YJA7zsNR6dghd+Wd3xP2"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
   const enc = new TextEncoder(), dec = new TextDecoder();
   const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const to64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -99,20 +97,27 @@
     document.open(); document.write(html); document.close();
   }
 
-  // India only: anyone else sees "Not available here" (and Krunal gets told)
-  async function country() {
+  // India only. If the country can't be confirmed as India (any other country, or no answer), it stays closed.
+  async function getJSON(url) {
     const ctl = 'AbortController' in window ? new AbortController() : null;
-    const timer = setTimeout(() => ctl && ctl.abort(), 4000);
-    try { return await (await fetch('https://get.geojs.io/v1/ip/geo.json', ctl ? { signal: ctl.signal } : {})).json(); }
+    const timer = setTimeout(() => ctl && ctl.abort(), 5000);
+    try { return await (await fetch(url, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' })).json(); }
     catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+  async function country() {
+    const g = await getJSON('https://get.geojs.io/v1/ip/geo.json');
+    if (g && g.country_code) return g;
+    const c = await getJSON('https://api.country.is/');            // second opinion if the first lookup fails
+    return c && c.country ? { country_code: c.country, country: c.country } : null;
   }
 
   // already unlocked on this phone: go straight in
   (async () => {
     const g = await country();
-    if (g && g.country_code && g.country_code !== 'IN') {
+    if (!g || g.country_code !== 'IN') {
       $('away').hidden = false;
-      ping(`🌍 Blocked a visit from ${[g.city, g.country].filter(Boolean).join(', ')}${g.organization_name ? ' (' + String(g.organization_name).replace(/^AS\d+\s*/, '') + ')' : ''}`);
+      ping(g ? `🌍 Blocked a visit from ${[g.city, g.country].filter(Boolean).join(', ')}${g.organization_name ? ' (' + String(g.organization_name).replace(/^AS\d+\s*/, '') + ')' : ''}`
+             : '🌍 Blocked a visit: country could not be checked');
       return;
     }
     $('gate').hidden = false;
