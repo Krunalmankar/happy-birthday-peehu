@@ -45,7 +45,7 @@
 </head>
 <body>
 <div class="stars" aria-hidden="true"></div>
-<main id="gate">
+<main id="gate" hidden>
   <svg class="heart" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#ff8fab"/></svg>
   <h1>This one is just for you.</h1>
   <p>What do I call you?</p>
@@ -55,9 +55,14 @@
   </form>
   <p class="msg" id="m" role="status"></p>
 </main>
+<main id="away" hidden>
+  <svg class="heart" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28S3 20 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20 16 28 16 28z" fill="#ff8fab"/></svg>
+  <h1>Not available here.</h1>
+  <p>This page can only be opened in India.</p>
+</main>
 <script>
 (() => {
-  const CFG = {"wraps":[{"s":"44lr234e78ivRJ6LlcCTsw==","i":"sawouqlGIPIj3Uom","k":"T1AAQK0eoJARDhrR1hAr2mvxnJF+5s4c4WP2XoWO57jecApwkXkuYTftJEUIsqna"},{"s":"JwWir9fGsBDtPbxMNmfanw==","i":"Uf8U1Bba9WsZXqcg","k":"apMKspOe3V2BtgwhMYw+RnNq7gWxQIVM5UqtEIh0hrqwz2jsiA9OZPi8vQU6yvYa"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
+  const CFG = {"wraps":[{"s":"8UDhB1rZUhapLIqqP6cSvA==","i":"m3lQO8Xp2ZXlqbmG","k":"c3lC5lZxYpgdqa5EreqLvuTXOh4dVwZr1f8icC2P0dxMsCk3MIlMD0ldeOdHt8Vl"},{"s":"enPubQMM/MvNeLoYO2Ojyg==","i":"yIoR5tOlw+7qVhei","k":"yAG5heNMVbKHIsc6r79FFzx9L0s51k3kNCJuNC1p9HO8hKdY+X0XtbVD/mriVnjX"}],"iter":600000,"photos":["1","2","3","4","5","6","7"],"notify":"peehu-bday-eceb071127"};
   const enc = new TextEncoder(), dec = new TextDecoder();
   const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const to64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -94,8 +99,23 @@
     document.open(); document.write(html); document.close();
   }
 
+  // India only: anyone else sees "Not available here" (and Krunal gets told)
+  async function country() {
+    const ctl = 'AbortController' in window ? new AbortController() : null;
+    const timer = setTimeout(() => ctl && ctl.abort(), 4000);
+    try { return await (await fetch('https://get.geojs.io/v1/ip/geo.json', ctl ? { signal: ctl.signal } : {})).json(); }
+    catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+
   // already unlocked on this phone: go straight in
   (async () => {
+    const g = await country();
+    if (g && g.country_code && g.country_code !== 'IN') {
+      $('away').hidden = false;
+      ping(`🌍 Blocked a visit from ${[g.city, g.country].filter(Boolean).join(', ')}${g.organization_name ? ' (' + String(g.organization_name).replace(/^AS\d+\s*/, '') + ')' : ''}`);
+      return;
+    }
+    $('gate').hidden = false;
     let saved = null; try { saved = localStorage.getItem('bday-unlock'); } catch (e) {}
     if (!saved) { $('a').focus(); return; }
     $('m').textContent = 'Opening…';
